@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.npm
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+src/storage/logs/
+logs/
+*.log
+npm-debug.log*
+
+# Plugin storage (user-installed plugins)
+src/storage/plugins/
+
+# Build output
+dist/
+build/
+
+# Coverage
+coverage/
+.nyc_output/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jest
+jest.config.js.bak
+
+# Temp
+tmp/
+temp/
+*.tmp
+*.tar.gz
