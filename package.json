@@ -1,7 +1,7 @@
 {
   "name": "open-platform",
-  "version": "1.0.0",
-  "description": "A modular, plugin-based open platform with AI integration, marketplace, and JWT authentication",
+  "version": "1.2.0",
+  "description": "A modular, plugin-based open platform with AI integration, marketplace, WebSockets, caching, and JWT auth",
   "main": "src/server.js",
   "bin": {
     "openplatform": "./bin/openplatform.js"
@@ -14,17 +14,10 @@
     "test:coverage": "jest --coverage --runInBand --forceExit",
     "lint": "eslint src/ tests/ --ext .js",
     "lint:fix": "eslint src/ tests/ --ext .js --fix",
-    "cli": "node bin/openplatform.js"
+    "cli": "node bin/openplatform.js",
+    "audit:report": "node scripts/auditReport.js"
   },
-  "keywords": [
-    "platform",
-    "plugins",
-    "marketplace",
-    "ai",
-    "api",
-    "express",
-    "node"
-  ],
+  "keywords": ["platform", "plugins", "marketplace", "ai", "websocket", "api", "express", "node"],
   "author": "OpenPlatform Team",
   "license": "MIT",
   "dependencies": {
@@ -37,11 +30,16 @@
     "express-rate-limit": "^7.2.0",
     "express-validator": "^7.1.0",
     "helmet": "^7.1.0",
+    "ioredis": "^5.3.2",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.3.1",
     "morgan": "^1.10.0",
+    "socket.io": "^4.7.5",
+    "swagger-ui-express": "^5.0.1",
     "tar": "^7.0.1",
-    "winston": "^3.13.0"
+    "uuid": "^9.0.1",
+    "winston": "^3.13.0",
+    "yamljs": "^0.3.0"
   },
   "devDependencies": {
     "eslint": "^9.1.1",
@@ -51,23 +49,11 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "testMatch": [
-      "**/tests/**/*.test.js"
-    ],
-    "collectCoverageFrom": [
-      "src/**/*.js",
-      "!src/storage/**"
-    ],
+    "testMatch": ["**/tests/**/*.test.js"],
+    "collectCoverageFrom": ["src/**/*.js", "!src/storage/**"],
     "coverageThreshold": {
-      "global": {
-        "branches": 50,
-        "functions": 60,
-        "lines": 60,
-        "statements": 60
-      }
+      "global": { "branches": 50, "functions": 60, "lines": 60, "statements": 60 }
     }
   },
-  "engines": {
-    "node": ">=18.0.0"
-  }
+  "engines": { "node": ">=18.0.0" }
 }

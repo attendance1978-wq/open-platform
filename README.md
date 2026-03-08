@@ -1,72 +1,65 @@
-# Open Platform
+# Open Platform v1.2.0
 
-A modular, extensible server platform with a plugin marketplace, AI integration, and JWT authentication — built on Node.js and Express.
+A modular, extensible server platform with a plugin marketplace, real-time WebSockets, AI integration, Redis caching, audit logging, and JWT authentication — built on Node.js and Express.
 
-## Features
+## What's New in 1.2.0
 
-- **Plugin System** — Load, sandbox, and manage plugins dynamically at runtime
-- **Plugin Marketplace** — Browse, install, and auto-update plugins from a registry
-- **AI Integration** — Chat, completions, and streaming via Anthropic Claude
-- **JWT Authentication** — Register, login, refresh tokens, and role-based access control
-- **User Management** — Full CRUD with pagination, roles, and login lockout protection
-- **Plugin Sandbox** — Isolate plugin execution with `vm` module and permission system
-- **Structured Logging** — Winston-based logging with file rotation
-- **CLI** — Manage the server from the command line
+| Feature | Details |
+|---------|---------|
+| 📡 **WebSockets** | Socket.io attached at startup; plugins get namespaces |
+| 💬 **Real-time chat** | Chat plugin upgraded with WS room messaging + typing indicators |
+| 🔴 **Redis cache** | Token blacklisting, in-memory fallback, cache flush API |
+| 🔒 **Logout revocation** | Tokens are blacklisted on logout — no reuse possible |
+| 📊 **Admin dashboard** | Stats, audit log, plugin config, cache management |
+| 🔍 **Audit log** | Persistent MongoDB log of all security + platform events |
+| ⚙️ **Plugin config** | Per-plugin settings persisted to DB with enable/disable toggle |
+| 🆔 **Request IDs** | Every request gets a `X-Request-ID` for distributed tracing |
+| 📈 **Metrics** | In-process counters: RPS, status codes, routes, memory |
+| 📖 **API Docs** | Swagger UI at `/api/docs` |
+
+See [CHANGELOG.md](CHANGELOG.md) for the full diff.
 
 ---
 
 ## Quick Start
 
-### 1. Install dependencies
-
 ```bash
 npm install
-```
-
-### 2. Configure environment
-
-```bash
-cp .env .env.local
-# Edit .env.local with your settings
-```
-
-At minimum, set:
-- `DATABASE_URI` — your MongoDB connection string
-- `JWT_SECRET` — a long random secret
-- `ANTHROPIC_API_KEY` — your Anthropic API key (for AI features)
-
-### 3. Start the server
-
-```bash
-# Development (with auto-reload)
+cp .env .env.local   # edit DATABASE_URI, JWT_SECRET, ANTHROPIC_API_KEY
 npm run dev
-
-# Production
-npm start
-
-# CLI
-node bin/openplatform.js start --port 3000
 ```
+
+Server starts at:
+- **REST API** → `http://localhost:3000/api`
+- **WebSocket** → `ws://localhost:3000`
+- **API Docs** → `http://localhost:3000/api/docs`
+- **Health** → `http://localhost:3000/health`
 
 ---
 
-## CLI Usage
+## WebSocket Usage
 
-```bash
-# Start server
-openplatform start --port 3000
+Connect to the chat plugin namespace:
 
-# Install a plugin
-openplatform install weather
+```javascript
+import { io } from 'socket.io-client';
 
-# Remove a plugin
-openplatform remove weather
+const socket = io('http://localhost:3000/plugins/chat', {
+  auth: { token: '<your_jwt>' }
+});
 
-# Update all plugins
-openplatform update
+// Join a room
+socket.emit('room:join', { roomId: 'general' });
 
-# List installed plugins
-openplatform list
+// Send a message
+socket.emit('message:send', { roomId: 'general', content: 'Hello!' });
+
+// Receive messages
+socket.on('message:new', (msg) => console.log(msg));
+
+// Typing indicator
+socket.emit('user:typing', { roomId: 'general' });
+socket.on('user:typing', ({ userId }) => console.log(`${userId} is typing...`));
 ```
 
 ---
@@ -75,18 +68,35 @@ openplatform list
 
 | Route | Description |
 |-------|-------------|
-| `GET /health` | Health check |
-| `POST /api/auth/register` | Register new user |
+| `GET /health` | Health + service status |
+| `GET /api/docs` | Swagger UI |
+| `POST /api/auth/register` | Register |
 | `POST /api/auth/login` | Login |
-| `GET /api/auth/me` | Get own profile |
-| `GET /api/users` | List users (admin) |
-| `POST /api/ai/chat` | AI chat |
-| `POST /api/ai/stream` | Streaming AI chat |
-| `GET /api/marketplace/plugins` | Browse plugins |
-| `GET /api/plugins/weather/current` | Weather (plugin) |
-| `GET /api/plugins/chat/rooms` | Chat rooms (plugin) |
+| `POST /api/auth/logout` 🔒 | Logout (blacklists token) |
+| `GET /api/auth/me` 🔒 | Own profile |
+| `GET /api/users` 🔒 | List users |
+| `POST /api/ai/chat` 🔒 | AI chat |
+| `POST /api/ai/stream` 🔒 | Streaming AI |
+| `GET /api/marketplace/plugins` | Browse marketplace |
+| `GET /api/admin/stats` 🔒👑 | Dashboard stats |
+| `GET /api/admin/audit` 🔒👑 | Audit log |
+| `GET /api/plugins/weather/current` 🔒 | Live weather |
+| `GET /api/plugins/chat/rooms` 🔒 | Chat rooms (REST) |
 
-See [`docs/api.md`](docs/api.md) for full documentation.
+🔒 = auth required · 👑 = admin role required
+
+---
+
+## CLI
+
+```bash
+openplatform start --port 3000
+openplatform install analytics
+openplatform remove analytics
+openplatform update
+openplatform list
+npm run audit:report -- --days 7 --category auth
+```
 
 ---
 
@@ -94,68 +104,39 @@ See [`docs/api.md`](docs/api.md) for full documentation.
 
 ```
 open-platform/
-├── bin/            CLI entry point
 ├── src/
-│   ├── config/     App config and database connection
-│   ├── core/       Plugin loader, sandbox, updater, permissions
-│   ├── modules/    Auth, Users, AI, Marketplace modules
-│   ├── plugins/    Bundled plugins (weather, chat)
-│   ├── marketplace/ Plugin registry JSON
-│   ├── middleware/ Global auth and error handlers
-│   └── utils/      Version checker, file downloader, validator
-├── scripts/        Install/remove/update plugin scripts
-├── tests/          Jest test suites
-└── docs/           API and plugin development docs
+│   ├── core/
+│   │   ├── cache.js          ← Redis / in-memory cache
+│   │   ├── eventBus.js       ← Plugin pub/sub event bus  [NEW]
+│   │   ├── auditLog.js       ← Persistent audit logging  [NEW]
+│   │   ├── pluginConfig.js   ← Per-plugin config store   [NEW]
+│   │   ├── wsManager.js      ← Socket.io manager         [NEW]
+│   │   ├── pluginLoader.js
+│   │   ├── pluginSandbox.js
+│   │   ├── pluginUpdater.js
+│   │   ├── permissionManager.js
+│   │   └── logger.js
+│   ├── middleware/
+│   │   ├── requestId.js      ← X-Request-ID injection    [NEW]
+│   │   ├── metricsMiddleware.js ← In-process metrics     [NEW]
+│   │   ├── authMiddleware.js
+│   │   └── errorHandler.js
+│   ├── modules/
+│   │   ├── admin/            ← Admin dashboard API       [NEW]
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── ai/
+│   │   └── marketplace/
+│   └── plugins/
+│       ├── weather/
+│       └── chat/             ← WebSocket upgraded        [NEW]
+├── scripts/
+│   └── auditReport.js        ← Audit report CLI          [NEW]
+├── CHANGELOG.md              ← Full diff                 [NEW]
+└── docs/
+    ├── api.md
+    └── plugin-development.md
 ```
-
----
-
-## Plugin Development
-
-Create a new plugin in `src/plugins/my-plugin/`:
-
-**`plugin.json`**
-```json
-{
-  "name": "my-plugin",
-  "version": "1.0.0",
-  "description": "My awesome plugin",
-  "permissions": []
-}
-```
-
-**`index.js`**
-```js
-module.exports = {
-  async init() { console.log('Plugin started'); },
-  handleRequest(req, res) {
-    if (req.method === 'GET' && req.pluginPath === '/hello') {
-      return res.json({ hello: 'world' });
-    }
-    res.status(404).json({ error: 'Not found' });
-  },
-};
-```
-
-Plugins are auto-loaded on server start. See [`docs/plugin-development.md`](docs/plugin-development.md) for the full guide.
-
----
-
-## Testing
-
-```bash
-# Run all tests
-npm test
-
-# With coverage
-npm run test:coverage
-```
-
----
-
-## Environment Variables
-
-See [`.env`](.env) for all available options with descriptions.
 
 ---
 
@@ -163,7 +144,7 @@ See [`.env`](.env) for all available options with descriptions.
 
 - Node.js >= 18
 - MongoDB >= 6
-- (Optional) Redis for token blacklisting
+- Redis (optional — falls back to in-memory if unavailable)
 
 ---
 
